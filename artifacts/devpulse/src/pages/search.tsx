@@ -7,7 +7,10 @@ import {
   useAiSummarize, 
   useListRecentSearches,
   useClearRecentSearches,
-  getFederatedSearchQueryKey
+  getFederatedSearchQueryKey,
+  useSearchCode,
+  getSearchCodeQueryKey,
+  type CodeMatch,
 } from "@workspace/api-client-react";
 import { cn } from "@/lib/utils";
 import { motion, AnimatePresence } from "framer-motion";
@@ -37,7 +40,7 @@ const SOURCE_LABELS: Record<SourceType, string> = {
 export default function SearchPage() {
   const [inputValue, setInputValue] = useState("");
   const [activeQuery, setActiveQuery] = useState("");
-  const [activeSources, setActiveSources] = useState<SourceType[]>(["github", "gitlab", "stackoverflow", "npm", "huggingface"]);
+  const [activeSources, setActiveSources] = useState<SourceType[]>(["github", "gitlab", "stackoverflow", "npm", "huggingface", "code"]);
   const [selectedRepo, setSelectedRepo] = useState<{ source: "github" | "gitlab", fullName: string } | null>(null);
   
   const { data: recentSearches, refetch: refetchRecent } = useListRecentSearches();
@@ -58,6 +61,12 @@ export default function SearchPage() {
   const { data: searchResults, isLoading: isSearching, error: searchError } = useFederatedSearch(
     searchParams,
     { query: { enabled: !!activeQuery, queryKey: getFederatedSearchQueryKey(searchParams) } }
+  );
+
+  const codeSearchParams = { q: activeQuery };
+  const { data: codeResults, isLoading: isCodeSearching } = useSearchCode(
+    codeSearchParams,
+    { query: { enabled: !!activeQuery && activeSources.includes("code"), queryKey: getSearchCodeQueryKey(codeSearchParams) } }
   );
 
   const assistMutation = useAiAssist();
@@ -176,7 +185,7 @@ export default function SearchPage() {
                 <span className="text-sm font-medium text-muted-foreground flex items-center gap-2 mr-2">
                   <Filter className="w-4 h-4" /> Sources:
                 </span>
-                {(["github", "gitlab", "stackoverflow", "npm", "huggingface"] as SourceType[]).map((source) => {
+                {(["github", "gitlab", "stackoverflow", "npm", "huggingface", "code"] as SourceType[]).map((source) => {
                   const Icon = SOURCE_ICONS[source];
                   const isActive = activeSources.includes(source);
                   return (
@@ -312,6 +321,60 @@ export default function SearchPage() {
                 ))}
               </div>
             )}
+
+            {/* Code Search Results */}
+            {activeSources.includes("code") && (isCodeSearching || codeResults) && (
+              <div className="mt-12 space-y-4">
+                <div className="flex items-center gap-3 pb-2 border-b">
+                  <Code2 className="w-6 h-6 text-foreground" />
+                  <h2 className="text-2xl font-display font-bold">Code Search</h2>
+                  {codeResults && !codeResults.authRequired && (
+                    <span className="bg-muted px-2.5 py-0.5 rounded-full text-xs font-bold text-muted-foreground">
+                      {codeResults.totalCount.toLocaleString()} results
+                    </span>
+                  )}
+                  <span className="flex items-center gap-1 text-xs text-green-600 bg-green-500/10 px-2 py-1 rounded ml-2">
+                    <SiGithub className="w-3 h-3" /> GitHub Connected
+                  </span>
+                </div>
+
+                {isCodeSearching && (
+                  <div className="py-8 flex items-center justify-center text-muted-foreground gap-3">
+                    <div className="w-5 h-5 border-2 border-primary/20 border-t-primary rounded-full animate-spin" />
+                    <span className="text-sm font-mono animate-pulse">Searching code...</span>
+                  </div>
+                )}
+
+                {codeResults?.authRequired && (
+                  <div className="flex flex-col items-center justify-center py-14 text-center gap-4 bg-card border rounded-2xl">
+                    <SiGithub className="w-12 h-12 text-muted-foreground/40" />
+                    <div>
+                      <p className="font-semibold text-foreground">GitHub connection pending</p>
+                      <p className="text-sm text-muted-foreground mt-1">Token is being provisioned — try again in a moment.</p>
+                    </div>
+                  </div>
+                )}
+
+                {codeResults?.error && (
+                  <div className="p-4 bg-destructive/10 text-destructive border border-destructive/20 rounded-xl flex items-center gap-3 text-sm">
+                    <AlertCircle className="w-4 h-4 shrink-0" />
+                    {codeResults.error}
+                  </div>
+                )}
+
+                {!isCodeSearching && codeResults && !codeResults.authRequired && codeResults.items.length === 0 && (
+                  <p className="text-center text-muted-foreground py-10 text-sm">No code files matched this query.</p>
+                )}
+
+                {!isCodeSearching && codeResults && !codeResults.authRequired && codeResults.items.length > 0 && (
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                    {codeResults.items.map((match, idx) => (
+                      <CodeMatchCard key={match.id} match={match} index={idx} />
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -378,5 +441,48 @@ function ResultCard({ item, index, onOpenRepo }: { item: any, index: number, onO
         </div>
       </div>
     </motion.button>
+  );
+}
+
+function CodeMatchCard({ match, index }: { match: CodeMatch; index: number }) {
+  return (
+    <motion.a
+      href={match.htmlUrl}
+      target="_blank"
+      rel="noopener noreferrer"
+      initial={{ opacity: 0, y: 20 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ delay: index * 0.04 }}
+      className="flex flex-col bg-card hover:bg-muted/30 border border-card-border hover:border-primary/40 rounded-2xl p-5 transition-all hover:shadow-md group"
+    >
+      <div className="flex items-start justify-between gap-2 mb-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <SiGithub className="w-4 h-4 shrink-0 text-muted-foreground" />
+          <span className="text-xs font-bold text-muted-foreground truncate">{match.repoFullName}</span>
+        </div>
+        {match.language && (
+          <span className="text-[10px] font-mono bg-secondary text-secondary-foreground px-2 py-1 rounded-md shrink-0">
+            {match.language}
+          </span>
+        )}
+      </div>
+
+      <p className="font-semibold text-sm text-foreground group-hover:text-primary transition-colors truncate mb-1">
+        {match.path}
+      </p>
+
+      {match.snippet && (
+        <pre className="mt-2 text-xs font-mono bg-muted/60 border border-border rounded-lg p-3 overflow-x-auto whitespace-pre-wrap break-all leading-relaxed text-muted-foreground line-clamp-5">
+          {match.snippet}
+        </pre>
+      )}
+
+      <div className="mt-3 flex items-center justify-between text-xs text-muted-foreground">
+        <span className="truncate">{match.fileName}</span>
+        <span className="ml-2 text-primary opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-1 shrink-0">
+          View <ArrowRight className="w-3 h-3" />
+        </span>
+      </div>
+    </motion.a>
   );
 }
