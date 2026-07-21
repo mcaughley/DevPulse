@@ -3,13 +3,23 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: DevPulse API - federated developer search and AI coding trends
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: search
+    description: Federated developer search across coding hubs
+  - name: ai
+    description: AI query assistance and summaries
+  - name: trends
+    description: AI coding trend statistics
+  - name: niches
+    description: Under-served AI coding niche intelligence
+  - name: history
+    description: Recent search history
 paths:
   /healthz:
     get:
@@ -24,6 +34,264 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+  /search:
+    get:
+      operationId: federatedSearch
+      tags: [search]
+      summary: Search across coding hubs
+      description: Searches GitHub, GitLab, Stack Overflow, npm, and Hugging Face and returns grouped results. Individual source failures are reported per group without failing the whole request.
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema: { type: string, minLength: 1 }
+        - name: sources
+          in: query
+          required: false
+          description: Comma-separated list of sources to include (github,gitlab,stackoverflow,npm,huggingface). Defaults to all.
+          schema: { type: string }
+        - name: language
+          in: query
+          required: false
+          schema: { type: string }
+        - name: sort
+          in: query
+          required: false
+          schema: { type: string, enum: [relevance, stars, updated] }
+        - name: perSource
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 25 }
+      responses:
+        "200":
+          description: Grouped search results
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SearchResponse"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiMessage"
+  /search/code:
+    get:
+      operationId: searchCode
+      tags: [search]
+      summary: Search code on GitHub
+      description: Full-text code search on GitHub with match snippets. Requires a connected GitHub account; when unavailable, authRequired is true.
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema: { type: string, minLength: 1 }
+        - name: language
+          in: query
+          required: false
+          schema: { type: string }
+        - name: perPage
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 25 }
+      responses:
+        "200":
+          description: Code search results
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CodeSearchResponse"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiMessage"
+  /repo:
+    get:
+      operationId: getRepoDetails
+      tags: [search]
+      summary: Repository details
+      description: Fetches details plus README preview for a GitHub or GitLab repository.
+      parameters:
+        - name: source
+          in: query
+          required: true
+          schema: { type: string, enum: [github, gitlab] }
+        - name: fullName
+          in: query
+          required: true
+          description: Repository path such as owner/name
+          schema: { type: string, minLength: 1 }
+      responses:
+        "200":
+          description: Repository details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RepoDetails"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiMessage"
+        "404":
+          description: Repository not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiMessage"
+  /ai/assist:
+    post:
+      operationId: aiAssist
+      tags: [ai]
+      summary: Refine a natural-language query
+      description: Turns a natural-language question into an effective developer search query with keywords and an explanation.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssistInput"
+      responses:
+        "200":
+          description: Refined query
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssistResult"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiMessage"
+  /ai/summarize:
+    post:
+      operationId: aiSummarize
+      tags: [ai]
+      summary: Summarize search results
+      description: Produces a short AI summary of the top search results for a query.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SummarizeInput"
+      responses:
+        "200":
+          description: AI summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SummaryResult"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiMessage"
+  /trends/overview:
+    get:
+      operationId: getTrendsOverview
+      tags: [trends]
+      summary: AI coding trend statistics
+      description: Trending AI repositories, language share, monthly new-repo activity, and top AI coding tools/models. Served from a cached snapshot refreshed periodically.
+      responses:
+        "200":
+          description: Trend statistics snapshot
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TrendsOverview"
+        "503":
+          description: Trend data unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiMessage"
+  /trends/commentary:
+    get:
+      operationId: getTrendsCommentary
+      tags: [trends]
+      summary: AI commentary on current trends
+      description: AI-written narrative summarizing the current trend snapshot.
+      responses:
+        "200":
+          description: Trend commentary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TrendCommentary"
+        "503":
+          description: Commentary unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiMessage"
+  /niches:
+    get:
+      operationId: getNicheReport
+      tags: [niches]
+      summary: Top 30 under-served AI coding niches
+      description: Returns the cached niche report. Each niche includes the case for why it is still open, starter prompts for an AI coding agent, business structure and agent type recommendations, and a live GitHub competition scan.
+      responses:
+        "200":
+          description: Niche report
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NicheReport"
+        "503":
+          description: Report not yet generated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiMessage"
+    post:
+      operationId: refreshNicheReport
+      tags: [niches]
+      summary: Regenerate the niche report
+      description: Regenerates the Top 30 list with AI and restarts the competition scan. Takes up to a minute.
+      responses:
+        "200":
+          description: Freshly generated report
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NicheReport"
+        "503":
+          description: Generation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiMessage"
+  /searches/recent:
+    get:
+      operationId: listRecentSearches
+      tags: [history]
+      summary: List recent searches
+      responses:
+        "200":
+          description: Recent searches, newest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/RecentSearch"
+    delete:
+      operationId: clearRecentSearches
+      tags: [history]
+      summary: Clear recent searches
+      responses:
+        "200":
+          description: History cleared
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClearResult"
 components:
   schemas:
     HealthStatus:
@@ -33,4 +301,246 @@ components:
           type: string
       required:
         - status
-
+    ApiMessage:
+      type: object
+      properties:
+        error: { type: string }
+      required: [error]
+    SearchItem:
+      type: object
+      properties:
+        id: { type: string }
+        source: { type: string, enum: [github, gitlab, stackoverflow, npm, huggingface] }
+        kind: { type: string, enum: [repo, question, package, model] }
+        title: { type: string }
+        description: { type: ["string", "null"] }
+        url: { type: string }
+        language: { type: ["string", "null"] }
+        stars: { type: ["integer", "null"] }
+        downloads: { type: ["integer", "null"] }
+        answers: { type: ["integer", "null"] }
+        isAnswered: { type: ["boolean", "null"] }
+        score: { type: ["number", "null"] }
+        version: { type: ["string", "null"] }
+        owner: { type: ["string", "null"] }
+        avatarUrl: { type: ["string", "null"] }
+        updatedAt: { type: ["string", "null"] }
+        tags:
+          type: array
+          items: { type: string }
+      required: [id, source, kind, title, url, tags]
+    SourceGroup:
+      type: object
+      properties:
+        source: { type: string, enum: [github, gitlab, stackoverflow, npm, huggingface] }
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SearchItem"
+        totalCount: { type: integer }
+        error: { type: ["string", "null"] }
+      required: [source, items, totalCount]
+    SearchResponse:
+      type: object
+      properties:
+        query: { type: string }
+        groups:
+          type: array
+          items:
+            $ref: "#/components/schemas/SourceGroup"
+        tookMs: { type: integer }
+      required: [query, groups, tookMs]
+    CodeMatch:
+      type: object
+      properties:
+        id: { type: string }
+        fileName: { type: string }
+        path: { type: string }
+        repoFullName: { type: string }
+        repoUrl: { type: string }
+        htmlUrl: { type: string }
+        language: { type: ["string", "null"] }
+        snippet: { type: ["string", "null"] }
+      required: [id, fileName, path, repoFullName, repoUrl, htmlUrl]
+    CodeSearchResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CodeMatch"
+        totalCount: { type: integer }
+        authRequired: { type: boolean }
+        error: { type: ["string", "null"] }
+      required: [items, totalCount, authRequired]
+    RepoDetails:
+      type: object
+      properties:
+        source: { type: string, enum: [github, gitlab] }
+        fullName: { type: string }
+        description: { type: ["string", "null"] }
+        url: { type: string }
+        homepage: { type: ["string", "null"] }
+        stars: { type: integer }
+        forks: { type: integer }
+        openIssues: { type: ["integer", "null"] }
+        language: { type: ["string", "null"] }
+        license: { type: ["string", "null"] }
+        owner: { type: string }
+        avatarUrl: { type: ["string", "null"] }
+        topics:
+          type: array
+          items: { type: string }
+        createdAt: { type: ["string", "null"] }
+        updatedAt: { type: ["string", "null"] }
+        readme: { type: ["string", "null"] }
+      required: [source, fullName, url, stars, forks, owner, topics]
+    AssistInput:
+      type: object
+      properties:
+        query: { type: string, minLength: 1, maxLength: 500 }
+      required: [query]
+    AssistResult:
+      type: object
+      properties:
+        refinedQuery: { type: string }
+        keywords:
+          type: array
+          items: { type: string }
+        suggestedLanguage: { type: ["string", "null"] }
+        explanation: { type: string }
+      required: [refinedQuery, keywords, explanation]
+    SummarizeInput:
+      type: object
+      properties:
+        query: { type: string, minLength: 1, maxLength: 500 }
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SearchItem"
+      required: [query, items]
+    SummaryResult:
+      type: object
+      properties:
+        summary: { type: string }
+      required: [summary]
+    TrendingRepo:
+      type: object
+      properties:
+        fullName: { type: string }
+        description: { type: ["string", "null"] }
+        url: { type: string }
+        stars: { type: integer }
+        language: { type: ["string", "null"] }
+        avatarUrl: { type: ["string", "null"] }
+        createdAt: { type: ["string", "null"] }
+      required: [fullName, url, stars]
+    LanguageSlice:
+      type: object
+      properties:
+        language: { type: string }
+        count: { type: integer }
+        percent: { type: number }
+      required: [language, count, percent]
+    ActivityPoint:
+      type: object
+      properties:
+        month: { type: string }
+        newRepos: { type: integer }
+      required: [month, newRepos]
+    ToolRank:
+      type: object
+      properties:
+        name: { type: string }
+        source: { type: string, enum: [github, huggingface] }
+        url: { type: string }
+        description: { type: ["string", "null"] }
+        metricLabel: { type: string }
+        metricValue: { type: integer }
+        language: { type: ["string", "null"] }
+      required: [name, source, url, metricLabel, metricValue]
+    TrendsOverview:
+      type: object
+      properties:
+        generatedAt: { type: string }
+        trendingRepos:
+          type: array
+          items:
+            $ref: "#/components/schemas/TrendingRepo"
+        languageShare:
+          type: array
+          items:
+            $ref: "#/components/schemas/LanguageSlice"
+        activity:
+          type: array
+          items:
+            $ref: "#/components/schemas/ActivityPoint"
+        topTools:
+          type: array
+          items:
+            $ref: "#/components/schemas/ToolRank"
+      required: [generatedAt, trendingRepos, languageShare, activity, topTools]
+    TrendCommentary:
+      type: object
+      properties:
+        commentary: { type: string }
+        generatedAt: { type: string }
+      required: [commentary, generatedAt]
+    Niche:
+      type: object
+      properties:
+        rank: { type: integer }
+        name: { type: string }
+        category: { type: string }
+        thesis: { type: string }
+        aiCase: { type: string }
+        starterPrompts:
+          type: array
+          items: { type: string }
+        businessModel: { type: string }
+        agentType: { type: string }
+        platforms:
+          type: array
+          items: { type: string }
+        keyword: { type: string }
+        competitionRepoCount: { type: ["integer", "null"] }
+        competitionLabel: { type: ["string", "null"] }
+        scannedAt: { type: ["string", "null"] }
+      required:
+        - rank
+        - name
+        - category
+        - thesis
+        - aiCase
+        - starterPrompts
+        - businessModel
+        - agentType
+        - platforms
+        - keyword
+    NicheReport:
+      type: object
+      properties:
+        generatedAt: { type: string }
+        scannedCount: { type: integer }
+        totalCount: { type: integer }
+        niches:
+          type: array
+          items:
+            $ref: "#/components/schemas/Niche"
+      required: [generatedAt, scannedCount, totalCount, niches]
+    RecentSearch:
+      type: object
+      properties:
+        id: { type: integer }
+        query: { type: string }
+        sources:
+          type: array
+          items: { type: string }
+        resultCount: { type: integer }
+        createdAt: { type: string }
+      required: [id, query, sources, resultCount, createdAt]
+    ClearResult:
+      type: object
+      properties:
+        cleared: { type: integer }
+      required: [cleared]

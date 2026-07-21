@@ -1,45 +1,25 @@
-# [Project name]
+# DevPulse
 
-_Replace the heading above with the project's name, and this line with one sentence describing what this app does for users._
+AI-powered federated search engine for developers plus live AI-coding trend intelligence.
 
-## Run & Operate
+## What it does
+- **Search (`/`)** — one query sweeps GitHub, GitLab, Stack Overflow, npm, and Hugging Face, with per-source grouping, filters (sources, language, sort), AI query refinement, and AI result summaries. GitHub code search with snippets unlocks when the user connects the GitHub integration (anonymous access otherwise). Repo details modal with README preview. Recent searches persist in Postgres.
+- **Trends (`/trends`)** — statistical dashboard on AI coding: trending AI repos (last 90 days), language share, monthly new-AI-repo counts, top tools/models leaderboard, and AI-written commentary. Computed from GitHub + Hugging Face APIs, cached 6h in the `snapshots` table.
+- **Niches (`/niches`)** — "Top 30 AI Coding Niches": AI-generated report of under-served niches still prime for AI integration. Each niche: thesis, AI case, 3 copy-paste starter prompts for coding agents, business-structure and agent-type recommendations, and a live GitHub competition scan (repo counts per keyword) that streams in progressively. Regenerate on demand.
 
-- `pnpm --filter @workspace/api-server run dev` — run the API server (port 5000)
-- `pnpm run typecheck` — full typecheck across all packages
-- `pnpm run build` — typecheck + build all packages
-- `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from the OpenAPI spec
-- `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
-- Required env: `DATABASE_URL` — Postgres connection string
-
-## Stack
-
-- pnpm workspaces, Node.js 24, TypeScript 5.9
-- API: Express 5
-- DB: PostgreSQL + Drizzle ORM
-- Validation: Zod (`zod/v4`), `drizzle-zod`
-- API codegen: Orval (from OpenAPI spec)
-- Build: esbuild (CJS bundle)
-
-## Where things live
-
-_Populate as you build — short repo map plus pointers to the source-of-truth file for DB schema, API contracts, theme files, etc._
-
-## Architecture decisions
-
-_Populate as you build — non-obvious choices a reader couldn't infer from the code (3-5 bullets)._
-
-## Product
-
-_Describe the high-level user-facing capabilities of this app once they exist._
-
-## User preferences
-
-_Populate as you build — explicit user instructions worth remembering across sessions._
+## Architecture
+- pnpm monorepo. Artifacts: `artifacts/devpulse` (React+Vite web, port 21976, previewPath `/`), `artifacts/api-server` (Express 5, mounted at `/api`).
+- Contract-first: `lib/api-spec/openapi.yaml` → orval codegen → `lib/api-client-react` (TanStack Query hooks) + `lib/api-zod` (route validation). Run `pnpm --filter @workspace/api-spec run codegen` after spec changes.
+- DB (Drizzle + Postgres): `recent_searches`, `snapshots` (generic jsonb cache keyed by string: `trends:overview`, `trends:commentary`, `niches:report`).
+- AI: Replit AI Integrations OpenAI proxy via `@workspace/integrations-openai-ai-server` (`gpt-5.6-terra`), no user API key needed. Used for query assist, result summaries, trend commentary, niche generation.
+- Hub clients in `artifacts/api-server/src/lib/sources/` — each source fails independently (per-group `error` field), never the whole search.
+- GitHub auth: optional Replit GitHub connector token via `src/lib/githubAuth.ts` (falls back to anonymous; code search requires the connection and returns `authRequired: true` without it).
+- Rate limiting: background GitHub search calls (trends compute + niche competition scan) are serialized through `src/lib/ghQueue.ts` to stay inside 10 req/min anonymous (30/min with token).
 
 ## Gotchas
+- GitHub repo-search API does not support parentheses in queries — keep OR chains flat or results are silently empty.
+- The niche competition scan resumes automatically on server restart (via `getNicheReport`).
+- Niche generation uses `max_completion_tokens: 16384` — the 30-item JSON output plus model reasoning exceeds 8192.
 
-_Populate as you build — sharp edges, "always run X before Y" rules._
-
-## Pointers
-
-- See the `pnpm-workspace` skill for workspace structure, TypeScript setup, and package details
+## User preferences
+- (none recorded yet)
