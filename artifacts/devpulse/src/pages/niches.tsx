@@ -8,7 +8,8 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { Progress } from "@/components/ui/progress";
-import { Target, RefreshCw, Info, Cpu, Briefcase, Terminal, Copy, CheckCircle } from "lucide-react";
+import { Target, RefreshCw, Info, Cpu, Briefcase, Terminal, Copy, CheckCircle, FileDown, ClipboardCopy } from "lucide-react";
+import { buildNicheMarkdown, exportNichePdf } from "@/lib/niche-export";
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
 
@@ -39,7 +40,26 @@ function PromptCard({ prompt }: { prompt: string }) {
   );
 }
 
-function NicheCard({ niche, index }: { niche: any, index: number }) {
+function NicheCard({ niche, index, generatedAt }: { niche: any, index: number, generatedAt?: string }) {
+  const { toast } = useToast();
+  const [mdCopied, setMdCopied] = useState(false);
+
+  const onExportPdf = () => {
+    try {
+      exportNichePdf(niche, generatedAt);
+      toast({ title: "One-pager exported", description: `Niche #${niche.rank} PDF downloaded.` });
+    } catch (err) {
+      toast({ title: "Export failed", variant: "destructive", description: "Could not generate the PDF." });
+    }
+  };
+
+  const onCopyMarkdown = () => {
+    navigator.clipboard.writeText(buildNicheMarkdown(niche, generatedAt));
+    setMdCopied(true);
+    toast({ title: "Copied as Markdown", description: "Niche one-pager ready to paste." });
+    setTimeout(() => setMdCopied(false), 2000);
+  };
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 20 }}
@@ -58,7 +78,27 @@ function NicheCard({ niche, index }: { niche: any, index: number }) {
 
       <div className="flex-1 space-y-6">
         <div>
-          <h3 className="text-2xl font-bold font-display mb-2">{niche.name}</h3>
+          <div className="flex items-start justify-between gap-3 mb-2">
+            <h3 className="text-2xl font-bold font-display">{niche.name}</h3>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                onClick={onCopyMarkdown}
+                title="Copy as Markdown"
+                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border bg-background text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors shadow-sm"
+              >
+                {mdCopied ? <CheckCircle className="w-3.5 h-3.5 text-green-500" /> : <ClipboardCopy className="w-3.5 h-3.5" />}
+                <span className="hidden sm:inline">Markdown</span>
+              </button>
+              <button
+                onClick={onExportPdf}
+                title="Export as PDF one-pager"
+                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-primary/30 bg-primary/10 text-xs font-bold text-primary hover:bg-primary/20 transition-colors shadow-sm"
+              >
+                <FileDown className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Export PDF</span>
+              </button>
+            </div>
+          </div>
           <p className="text-foreground leading-relaxed md:text-lg">{niche.thesis}</p>
         </div>
 
@@ -257,7 +297,7 @@ export default function NichesPage() {
         {data?.niches && (
           <div className="space-y-6">
             {data.niches.map((niche, idx) => (
-              <NicheCard key={niche.rank} niche={niche} index={idx} />
+              <NicheCard key={niche.rank} niche={niche} index={idx} generatedAt={data.generatedAt} />
             ))}
           </div>
         )}
