@@ -37,11 +37,32 @@ const SOURCE_LABELS: Record<SourceType, string> = {
   code: "Code Search"
 };
 
+const CODE_LANGUAGES: Array<{ value: string; label: string }> = [
+  { value: "javascript", label: "JavaScript" },
+  { value: "typescript", label: "TypeScript" },
+  { value: "python", label: "Python" },
+  { value: "java", label: "Java" },
+  { value: "go", label: "Go" },
+  { value: "rust", label: "Rust" },
+  { value: "c", label: "C" },
+  { value: "cpp", label: "C++" },
+  { value: "csharp", label: "C#" },
+  { value: "php", label: "PHP" },
+  { value: "ruby", label: "Ruby" },
+  { value: "swift", label: "Swift" },
+  { value: "kotlin", label: "Kotlin" },
+  { value: "scala", label: "Scala" },
+  { value: "shell", label: "Shell" },
+  { value: "html", label: "HTML" },
+  { value: "css", label: "CSS" },
+];
+
 export default function SearchPage() {
   const [inputValue, setInputValue] = useState("");
   const [activeQuery, setActiveQuery] = useState("");
   const [activeSources, setActiveSources] = useState<SourceType[]>(["github", "gitlab", "stackoverflow", "npm", "huggingface", "code"]);
   const [selectedRepo, setSelectedRepo] = useState<{ source: "github" | "gitlab", fullName: string } | null>(null);
+  const [codeLanguage, setCodeLanguage] = useState<string>("");
   
   const { data: recentSearches, refetch: refetchRecent } = useListRecentSearches();
   const clearRecent = useClearRecentSearches();
@@ -63,7 +84,7 @@ export default function SearchPage() {
     { query: { enabled: !!activeQuery, queryKey: getFederatedSearchQueryKey(searchParams) } }
   );
 
-  const codeSearchParams = { q: activeQuery };
+  const codeSearchParams = { q: activeQuery, ...(codeLanguage ? { language: codeLanguage } : {}) };
   const { data: codeResults, isLoading: isCodeSearching } = useSearchCode(
     codeSearchParams,
     { query: { enabled: !!activeQuery && activeSources.includes("code"), queryKey: getSearchCodeQueryKey(codeSearchParams) } }
@@ -204,6 +225,24 @@ export default function SearchPage() {
                     </button>
                   );
                 })}
+                {activeSources.includes("code") && (
+                  <div className="flex items-center gap-2 ml-2 pl-3 border-l">
+                    <span className="text-sm font-medium text-muted-foreground flex items-center gap-1.5">
+                      <Code2 className="w-4 h-4" /> Language:
+                    </span>
+                    <select
+                      value={codeLanguage}
+                      onChange={(e) => setCodeLanguage(e.target.value)}
+                      className="bg-card border rounded-full px-3 py-1.5 text-sm font-medium text-foreground hover:bg-muted transition-colors outline-none focus:ring-2 focus:ring-primary/30 cursor-pointer"
+                      aria-label="Filter code search by programming language"
+                    >
+                      <option value="">All languages</option>
+                      {CODE_LANGUAGES.map((lang) => (
+                        <option key={lang.value} value={lang.value}>{lang.label}</option>
+                      ))}
+                    </select>
+                  </div>
+                )}
               </div>
             )}
           </div>
