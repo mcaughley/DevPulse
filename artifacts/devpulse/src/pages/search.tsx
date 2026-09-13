@@ -57,12 +57,78 @@ const CODE_LANGUAGES: Array<{ value: string; label: string }> = [
   { value: "css", label: "CSS" },
 ];
 
+const ALL_SOURCES: SourceType[] = ["github", "gitlab", "stackoverflow", "npm", "huggingface", "code"];
+const STORAGE_KEY = "devpulse.searchSettings";
+
+function loadInitialSettings(): { sources: SourceType[]; language: string; query: string } {
+  const defaults = { sources: ALL_SOURCES, language: "", query: "" };
+  if (typeof window === "undefined") return defaults;
+
+  let sources: SourceType[] | null = null;
+  let language: string | null = null;
+  let query = "";
+
+  // URL params take priority (shareable links)
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const q = params.get("q");
+    if (q) query = q;
+    const src = params.get("sources");
+    if (src !== null) {
+      const parsed = src.split(",").filter((s): s is SourceType => ALL_SOURCES.includes(s as SourceType));
+      sources = parsed;
+    }
+    const lang = params.get("lang");
+    if (lang !== null) language = lang;
+  } catch { /* ignore malformed URL */ }
+
+  // Fall back to localStorage
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const saved = JSON.parse(raw);
+      if (sources === null && Array.isArray(saved.sources)) {
+        sources = saved.sources.filter((s: string): s is SourceType => ALL_SOURCES.includes(s as SourceType));
+      }
+      if (language === null && typeof saved.language === "string") {
+        language = saved.language;
+      }
+      if (!query && typeof saved.query === "string") {
+        query = saved.query;
+      }
+    }
+  } catch { /* ignore corrupted storage */ }
+
+  return {
+    sources: sources ?? defaults.sources,
+    language: language ?? defaults.language,
+    query,
+  };
+}
+
 export default function SearchPage() {
-  const [inputValue, setInputValue] = useState("");
-  const [activeQuery, setActiveQuery] = useState("");
-  const [activeSources, setActiveSources] = useState<SourceType[]>(["github", "gitlab", "stackoverflow", "npm", "huggingface", "code"]);
+  const [initial] = useState(loadInitialSettings);
+  const [inputValue, setInputValue] = useState(initial.query);
+  const [activeQuery, setActiveQuery] = useState(initial.query);
+  const [activeSources, setActiveSources] = useState<SourceType[]>(initial.sources);
   const [selectedRepo, setSelectedRepo] = useState<{ source: "github" | "gitlab", fullName: string } | null>(null);
-  const [codeLanguage, setCodeLanguage] = useState<string>("");
+  const [codeLanguage, setCodeLanguage] = useState<string>(initial.language);
+
+  // Persist settings to localStorage and reflect them in the URL (shareable)
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ sources: activeSources, language: codeLanguage, query: activeQuery }));
+    } catch { /* storage unavailable */ }
+    try {
+      const params = new URLSearchParams(window.location.search);
+      if (activeQuery) params.set("q", activeQuery); else params.delete("q");
+      if (activeSources.length !== ALL_SOURCES.length) params.set("sources", activeSources.join(",")); else params.delete("sources");
+      if (codeLanguage) params.set("lang", codeLanguage); else params.delete("lang");
+      const qs = params.toString();
+      const newUrl = `${window.location.pathname}${qs ? `?${qs}` : ""}${window.location.hash}`;
+      window.history.replaceState(null, "", newUrl);
+    } catch { /* ignore */ }
+  }, [activeQuery, activeSources, codeLanguage]);
   
   const { data: recentSearches, refetch: refetchRecent } = useListRecentSearches();
   const clearRecent = useClearRecentSearches();
