@@ -21,8 +21,13 @@ export async function searchNpm(
   q: string,
   opts: SearchOptions,
 ): Promise<SourceResult> {
+  // npm search supports the `keywords:` qualifier inside the text query;
+  // packages tag their implementation language as a keyword (e.g. "typescript").
+  const text = opts.language
+    ? `${q} keywords:${opts.language.toLowerCase()}`
+    : q;
   const params = new URLSearchParams({
-    text: q,
+    text,
     size: String(opts.perSource),
   });
   if (opts.sort === "stars") params.set("popularity", "1.0");

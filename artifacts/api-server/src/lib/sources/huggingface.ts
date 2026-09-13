@@ -42,6 +42,9 @@ export async function searchHuggingFace(
     search: q,
     limit: String(opts.perSource),
   });
+  // HF models carry library/language tags (e.g. "python", "rust"); the
+  // `filter` param restricts results to models tagged with that value.
+  if (opts.language) params.set("filter", opts.language.toLowerCase());
   if (opts.sort === "stars") {
     params.set("sort", "downloads");
     params.set("direction", "-1");

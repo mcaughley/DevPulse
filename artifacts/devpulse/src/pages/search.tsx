@@ -77,7 +77,8 @@ export default function SearchPage() {
 
   const searchParams = { 
     q: activeQuery, 
-    sources: activeSources.filter(s => s !== 'code').join(",") 
+    sources: activeSources.filter(s => s !== 'code').join(","),
+    ...(codeLanguage ? { language: codeLanguage } : {})
   };
   const { data: searchResults, isLoading: isSearching, error: searchError } = useFederatedSearch(
     searchParams,
@@ -225,24 +226,22 @@ export default function SearchPage() {
                     </button>
                   );
                 })}
-                {activeSources.includes("code") && (
-                  <div className="flex items-center gap-2 ml-2 pl-3 border-l">
-                    <span className="text-sm font-medium text-muted-foreground flex items-center gap-1.5">
-                      <Code2 className="w-4 h-4" /> Language:
-                    </span>
-                    <select
-                      value={codeLanguage}
-                      onChange={(e) => setCodeLanguage(e.target.value)}
-                      className="bg-card border rounded-full px-3 py-1.5 text-sm font-medium text-foreground hover:bg-muted transition-colors outline-none focus:ring-2 focus:ring-primary/30 cursor-pointer"
-                      aria-label="Filter code search by programming language"
-                    >
-                      <option value="">All languages</option>
-                      {CODE_LANGUAGES.map((lang) => (
-                        <option key={lang.value} value={lang.value}>{lang.label}</option>
-                      ))}
-                    </select>
-                  </div>
-                )}
+                <div className="flex items-center gap-2 ml-2 pl-3 border-l">
+                  <span className="text-sm font-medium text-muted-foreground flex items-center gap-1.5">
+                    <Code2 className="w-4 h-4" /> Language:
+                  </span>
+                  <select
+                    value={codeLanguage}
+                    onChange={(e) => setCodeLanguage(e.target.value)}
+                    className="bg-card border rounded-full px-3 py-1.5 text-sm font-medium text-foreground hover:bg-muted transition-colors outline-none focus:ring-2 focus:ring-primary/30 cursor-pointer"
+                    aria-label="Filter search results by programming language"
+                  >
+                    <option value="">All languages</option>
+                    {CODE_LANGUAGES.map((lang) => (
+                      <option key={lang.value} value={lang.value}>{lang.label}</option>
+                    ))}
+                  </select>
+                </div>
               </div>
             )}
           </div>
